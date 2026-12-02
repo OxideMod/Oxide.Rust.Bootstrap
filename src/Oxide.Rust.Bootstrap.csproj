@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>2.0.0</Version>
+    <AssemblyName>Oxide.Rust.Bootstrap</AssemblyName>
+    <Authors>Oxide Team and Contributors</Authors>
+    <Copyright>(c) 2013-$([System.DateTime]::Now.Year) $(Authors)</Copyright>
+    <Description>Start-up loader for the Oxide modding framework on Rust</Description>
+    <RepositoryUrl>https://github.com/OxideMod/Oxide.Rust.Bootstrap</RepositoryUrl>
+    <PackageIconUrl>icon.png</PackageIconUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>Oxide.Bootstrap</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+  </PropertyGroup>
+  <PropertyGroup>
+    <SteamAppId>258550</SteamAppId>
+    <SteamBranch>new-engine</SteamBranch>
+    <DependenciesDir>$(MSBuildProjectDirectory)/Dependencies/</DependenciesDir>
+    <DepotDownloaderOs>windows</DepotDownloaderOs>
+    <DepotDownloaderOs Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</DepotDownloaderOs>
+    <DepotDownloaderOs Condition="$([MSBuild]::IsOSPlatform('OSX'))">macos</DepotDownloaderOs>
+    <DepotDownloaderDir>$(DependenciesDir)DepotDownloader/</DepotDownloaderDir>
+    <DepotDownloaderExe>$(DepotDownloaderDir)DepotDownloader</DepotDownloaderExe>
+    <DepotDownloaderExe Condition="'$(DepotDownloaderOs)' == 'windows'">$(DepotDownloaderExe).exe</DepotDownloaderExe>
+  </PropertyGroup>
+  <ItemGroup>
+    <SteamFile Include="bin/Ferrite.Engine.dll;bin/Ferrite.Host.dll" />
+    <Reference Include="@(SteamFile->'$(DependenciesDir)%(Identity)')" Private="false" />
+  </ItemGroup>
+  <Target Name="DownloadSteamFiles" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <MissingSteamFile Include="@(SteamFile)" Condition="!Exists('$(DependenciesDir)%(Identity)')" />
+    </ItemGroup>
+    <DownloadFile Condition="'@(MissingSteamFile)' != '' And !Exists('$(DepotDownloaderExe)')" SourceUrl="https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_3.4.0/DepotDownloader-$(DepotDownloaderOs)-x64.zip" DestinationFolder="$(DepotDownloaderDir)">
+      <Output TaskParameter="DownloadedFile" PropertyName="DepotDownloaderZip" />
+    </DownloadFile>
+    <Unzip Condition="'$(DepotDownloaderZip)' != ''" SourceFiles="$(DepotDownloaderZip)" DestinationFolder="$(DepotDownloaderDir)" />
+    <Exec Condition="'$(DepotDownloaderZip)' != '' And '$(DepotDownloaderOs)' != 'windows'" Command="chmod +x &quot;$(DepotDownloaderExe)&quot;" />
+    <WriteLinesToFile Condition="'@(MissingSteamFile)' != ''" File="$(DependenciesDir)filelist.txt" Lines="@(SteamFile)" Overwrite="true" />
+    <Exec Condition="'@(MissingSteamFile)' != ''" Command="&quot;$(DepotDownloaderExe)&quot; -app $(SteamAppId) -branch $(SteamBranch) -os windows -filelist &quot;$(DependenciesDir)filelist.txt&quot; -dir &quot;$(DependenciesDir.TrimEnd('/'))&quot;" WorkingDirectory="$(DepotDownloaderDir)" />
+    <Error Condition="'@(MissingSteamFile)' != '' And !Exists('$(DependenciesDir)%(SteamFile.Identity)')" Text="DepotDownloader did not download %(SteamFile.Identity) from the $(SteamBranch) branch of Steam app $(SteamAppId)." />
+  </Target>
+</Project>
